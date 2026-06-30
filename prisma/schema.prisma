@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enumi ───────────────────────────────────────────────────────────────────
+
+enum KorisnikRole {
+  SUPER_ADMIN
+  FIRMA_ADMIN
+}
+
+enum Namena {
+  PRODAJA
+  IZDAVANJE
+}
+
+enum StatusNekretnine {
+  DOSTUPNO
+  REZERVISANO
+  PRODATO
+}
+
+enum VideoTip {
+  FAJL
+  YOUTUBE
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+}
+
+enum Jezik {
+  SR
+  EL
+  EN
+  MK
+  BG
+  HR
+}
+
+enum IzvorPrevoda {
+  AI
+  RUCNO
+}
+
+// ─── Modeli ──────────────────────────────────────────────────────────────────
+
+model Drzava {
+  id        Int     @id @default(autoincrement())
+  naziv     String
+  kod       String  @unique
+  centarLat Float
+  centarLng Float
+  zoomNivo  Int     @default(7)
+
+  oblasti    Oblast[]
+  nekretnine Nekretnina[]
+}
+
+model Firma {
+  id           Int      @id @default(autoincrement())
+  naziv        String
+  domen        String   @unique
+  theme        String   @default("default")
+  isCentral    Boolean  @default(false)
+  logo         String?
+  logoGrcka    String?
+  primaryColor String?
+  telefon      String?
+  email        String?
+  adresa       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  korisnici  Korisnik[]
+  nekretnine Nekretnina[]
+  tipovi     TipNekretnine[]
+  oblasti    Oblast[]
+
+  @@index([domen])
+}
+
+model Korisnik {
+  id          Int          @id @default(autoincrement())
+  email       String       @unique
+  lozinkaHash String
+  ime         String
+  role        KorisnikRole
+  firmaId     Int?
+  firma       Firma?       @relation(fields: [firmaId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model TipNekretnine {
+  id         Int          @id @default(autoincrement())
+  firmaId    Int
+  firma      Firma        @relation(fields: [firmaId], references: [id], onDelete: Cascade)
+  naziv      String
+  nekretnine Nekretnina[]
+
+  @@unique([firmaId, naziv])
+  @@index([firmaId])
+}
+
+model Oblast {
+  id       Int   @id @default(autoincrement())
+  firmaId  Int
+  firma    Firma @relation(fields: [firmaId], references: [id], onDelete: Cascade)
+  drzavaId Int
+  drzava   Drzava  @relation(fields: [drzavaId], references: [id], onDelete: Cascade)
+  naziv    String
+
+  nekretnine Nekretnina[]
+
+  @@index([firmaId])
+  @@index([drzavaId])
+}
+
+model Nekretnina {
+  id                Int              @id @default(autoincrement())
+  firmaId           Int
+  firma             Firma            @relation(fields: [firmaId], references: [id], onDelete: Cascade)
+  drzavaId          Int?
+  drzava            Drzava?          @relation(fields: [drzavaId], references: [id], onDelete: SetNull)
+  naziv             String
+  sifra             String
+  slug              String           @unique
+  tipId             Int?
+  tip               TipNekretnine?   @relation(fields: [tipId], references: [id], onDelete: SetNull)
+  oblastId          Int?
+  oblast            Oblast?          @relation(fields: [oblastId], references: [id], onDelete: SetNull)
+  namena            Namena
+  status            StatusNekretnine @default(DOSTUPNO)
+  cena              Decimal?
+  povrsina          Float?
+  brSoba            Int?
+  brKupatila        Int?
+  energetskaKlasa   String?
+  vrstaGrejanja     String?
+  spratnost         String?
+  lift              Boolean          @default(false)
+  lokacija          String?
+  adresa            String?
+  lat               Float?
+  lng               Float?
+  opis              String?          @db.Text
+  jezikOriginala    Jezik            @default(EL)
+  istaknuta         Boolean          @default(false)
+  prikaziNaSlideru  Boolean          @default(false)
+  odobrenoCentralni Boolean          @default(false)
+  datumOdobrenja    DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  slike   Slika[]
+  videi   Video[]
+  prevodi NekretninaPrevod[]
+
+  @@index([firmaId])
+  @@index([drzavaId])
+}
+
+model NekretninaPrevod {
+  id           Int          @id @default(autoincrement())
+  nekretninaId Int
+  nekretnina   Nekretnina   @relation(fields: [nekretninaId], references: [id], onDelete: Cascade)
+  jezik        Jezik
+  naziv        String
+  opis         String       @db.Text
+  izvor        IzvorPrevoda @default(AI)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([nekretninaId, jezik])
+}
+
+model Slika {
+  id           Int        @id @default(autoincrement())
+  nekretninaId Int
+  nekretnina   Nekretnina @relation(fields: [nekretninaId], references: [id], onDelete: Cascade)
+  url          String
+  alt          String?
+  redosled     Int        @default(0)
+}
+
+model Video {
+  id           Int        @id @default(autoincrement())
+  nekretninaId Int
+  nekretnina   Nekretnina @relation(fields: [nekretninaId], references: [id], onDelete: Cascade)
+  tip          VideoTip
+  url          String?
+  fajlPutanja  String?
+  naslov       String?
+}
